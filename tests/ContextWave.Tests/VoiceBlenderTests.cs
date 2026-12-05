@@ -98,3 +98,44 @@ public class VoiceBlenderTests : IDisposable
         Assert.Equal(VoiceCatalog.Piper.Speakers, VoiceCatalog.Piper.SpeakerNames);
     }
 }
+
+public class VoiceResolveTests
+{
+    private static readonly VoiceModel Kokoro = VoiceCatalog.Kokoro;
+
+    [Fact]
+    public void A_model_voice_keeps_its_number_and_needs_no_blend()
+    {
+        Assert.Equal(new VoiceChoice(null, 0), Kokoro.Resolve(0));
+        Assert.Equal(new VoiceChoice(null, 10), Kokoro.Resolve(Kokoro.Speakers.Count - 1));
+    }
+
+    [Fact]
+    public void A_blend_number_maps_to_its_blend_and_the_speaker_it_replaces()
+    {
+        var model = Kokoro with
+        {
+            Blends = [new VoiceBlend("A", [new BlendPart(0, 1)]), new VoiceBlend("B", [new BlendPart(1, 1)])],
+        };
+
+        Assert.Equal(new VoiceChoice(0, VoiceBlender.Speaker), model.Resolve(model.Speakers.Count));
+        Assert.Equal(new VoiceChoice(1, VoiceBlender.Speaker), model.Resolve(model.Speakers.Count + 1));
+    }
+
+    // Settings written by a newer build, or a blend since removed, must not reach the native
+    // engine as a speaker number the model does not have.
+    [Theory]
+    [InlineData(12)]
+    [InlineData(500)]
+    [InlineData(-1)]
+    public void A_number_the_model_does_not_have_falls_back_to_the_first_voice(int speakerId)
+    {
+        Assert.Equal(new VoiceChoice(null, 0), Kokoro.Resolve(speakerId));
+    }
+
+    [Fact]
+    public void A_model_without_blends_falls_back_past_its_own_voices()
+    {
+        Assert.Equal(new VoiceChoice(null, 0), VoiceCatalog.Piper.Resolve(1));
+    }
+}

@@ -1,5 +1,8 @@
 namespace ContextWave.Core;
 
+/// <summary>How to speak with a chosen voice: which blend file to load (none for the model's own) and the speaker number to pass.</summary>
+public readonly record struct VoiceChoice(int? Blend, int Speaker);
+
 /// <param name="Kind">"kokoro" or "vits" (Piper voices are VITS models).</param>
 public sealed record VoiceModel(
     string Id,
@@ -16,6 +19,20 @@ public sealed record VoiceModel(
 
     /// <summary>Every voice by speaker number: the model's own, then the blends.</summary>
     public IReadOnlyList<string> SpeakerNames => [.. Speakers, .. Blends.Select(b => b.Name)];
+
+    /// <summary>
+    /// What a saved speaker number means for this model. A number the model does not have (from a
+    /// newer build, or a blend since removed) becomes the first voice: the native engine must never
+    /// be given a speaker number past the model's own.
+    /// </summary>
+    public VoiceChoice Resolve(int speakerId)
+    {
+        if (speakerId >= 0 && speakerId < Speakers.Count) return new VoiceChoice(null, speakerId);
+        var blend = speakerId - Speakers.Count;
+        return blend >= 0 && blend < Blends.Count
+            ? new VoiceChoice(blend, VoiceBlender.Speaker)
+            : new VoiceChoice(null, 0);
+    }
 }
 
 public static class VoiceCatalog

@@ -23,8 +23,7 @@ public sealed class SherpaTtsEngine(ModelStore store, PronunciationFile? pronunc
                 var (tts, speaker) = GetOrLoad(voice.ModelId, voice.SpeakerId);
                 // The models garble speech above 1x (Kokoro slurs, Piper stops at about 1.5x), so
                 // faster speeds come from TimeStretch.
-                var spoken = pronunciations?.Apply(text) ?? text;
-                var audio = tts.Generate(spoken, Math.Min(voice.Speed, 1f), speaker);
+                var audio = tts.Generate(TextToSpeak(text), Math.Min(voice.Speed, 1f), speaker);
                 try
                 {
                     var samples = TimeStretch.SpeedUp(audio.Samples, audio.SampleRate, voice.Speed);
@@ -61,6 +60,9 @@ public sealed class SherpaTtsEngine(ModelStore store, PronunciationFile? pronunc
         }
     }
 
+    /// <summary>The text as the voice is given it: with the pronunciation list applied.</summary>
+    internal string TextToSpeak(string text) => pronunciations?.Apply(text) ?? text;
+
     /// <summary>
     /// The engine for a voice and the speaker number to give it. A blended voice (a speaker number
     /// past the model's own voices) needs the model loaded with that blend's voices file.
@@ -68,10 +70,7 @@ public sealed class SherpaTtsEngine(ModelStore store, PronunciationFile? pronunc
     private (OfflineTts Tts, int Speaker) GetOrLoad(string modelId, int speakerId)
     {
         var model = VoiceCatalog.Find(modelId);
-        int? blend = speakerId - model.Speakers.Count is var index && index >= 0 && index < model.Blends.Count
-            ? index
-            : null;
-        var speaker = blend is null ? speakerId : VoiceBlender.Speaker;
+        var (blend, speaker) = model.Resolve(speakerId);
         if (_tts is not null && _loadedModelId == model.Id && _loadedBlend == blend) return (_tts, speaker);
         if (!store.IsInstalled(model))
             throw new InvalidOperationException($"Voice not ready: the {model.DisplayName} voice is not downloaded.");

@@ -57,6 +57,32 @@ public class SherpaSmokeTests
     }
 
     [Fact]
+    public void The_engine_speaks_the_respelled_text()
+    {
+        var dir = Directory.CreateTempSubdirectory("contextwave-say-").FullName;
+        try
+        {
+            var list = new PronunciationFile(Path.Combine(dir, "pronunciations.txt"));
+            list.Save("nginx = engine x");
+            using var engine = new SherpaTtsEngine(new ModelStore(dir, new HttpClient()), list);
+
+            Assert.Equal("Restart engine x.", engine.TextToSpeak("Restart nginx."));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Without_a_list_the_engine_speaks_the_text_as_written()
+    {
+        using var engine = new SherpaTtsEngine(new ModelStore(Path.GetTempPath(), new HttpClient()));
+
+        Assert.Equal("Restart nginx.", engine.TextToSpeak("Restart nginx."));
+    }
+
+    [Fact]
     public async Task Missing_model_reports_voice_not_ready()
     {
         var empty = Directory.CreateTempSubdirectory("contextwave-empty-").FullName;

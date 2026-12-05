@@ -675,7 +675,9 @@ public partial class MainWindow : Window
             return;
         }
         var dark = ThemeCatalog.Resolve(_settings.Theme, _settings.Highlight, ThemeApplier.SystemIsDark()).IsDark;
-        _pronunciationsWindow = new PronunciationsWindow(_pronunciations, dark) { Owner = this };
+        // Sentences made ahead with the old list are dropped, as after a voice change.
+        _pronunciationsWindow = new PronunciationsWindow(_pronunciations, dark,
+            () => { foreach (var tab in _tabs.Tabs) tab.Queue.InvalidateCache(); }) { Owner = this };
         _pronunciationsWindow.Closed += (_, _) => _pronunciationsWindow = null;
         _pronunciationsWindow.Show();
     }

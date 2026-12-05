@@ -15,13 +15,16 @@ namespace ContextWave.App;
 public sealed class PronunciationsWindow : Window
 {
     private readonly PronunciationFile _file;
+    private readonly Action _saved;
     private readonly TextBox _editor;
     private readonly TextBlock _status;
-    private string _saved;
+    private string _savedText;
 
-    public PronunciationsWindow(PronunciationFile file, bool dark)
+    /// <param name="saved">Called after each save, to drop sentences already made with the old list.</param>
+    public PronunciationsWindow(PronunciationFile file, bool dark, Action saved)
     {
         _file = file;
+        _saved = saved;
         Title = "Pronunciations";
         Width = 560;
         Height = 560;
@@ -73,12 +76,12 @@ public sealed class PronunciationsWindow : Window
         SourceInitialized += (_, _) => ThemeApplier.SetTitleBar(this, dark);
         Loaded += (_, _) => _editor.Focus();
 
-        _saved = Load();
-        _editor.Text = _saved;
+        _savedText = Load();
+        _editor.Text = _savedText;
         Describe("Changes apply from the next sentence read.");
     }
 
-    private bool Changed => _editor.Text != _saved;
+    private bool Changed => _editor.Text != _savedText;
 
     private string Load()
     {
@@ -98,7 +101,8 @@ public sealed class PronunciationsWindow : Window
         try
         {
             _file.Save(_editor.Text);
-            _saved = _editor.Text;
+            _savedText = _editor.Text;
+            _saved();
             UpdateTitle();
             Describe("Saved. Changes apply from the next sentence read.");
             return true;
