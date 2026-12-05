@@ -25,6 +25,30 @@ public class VoiceBlenderTests : IDisposable
         return floats;
     }
 
+    /// <summary>A voices file where value j of voice i is i * 10 + j, so each value is different.</summary>
+    private static byte[] Ramp(int speakers, int floatsPerVoice = 4)
+    {
+        var floats = new float[speakers * floatsPerVoice];
+        for (var i = 0; i < speakers; i++)
+            for (var j = 0; j < floatsPerVoice; j++)
+                floats[i * floatsPerVoice + j] = i * 10 + j;
+        var bytes = new byte[floats.Length * sizeof(float)];
+        Buffer.BlockCopy(floats, 0, bytes, 0, bytes.Length);
+        return bytes;
+    }
+
+    [Fact]
+    public void Blend_mixes_each_value_with_the_same_place_in_the_other_voices()
+    {
+        var blend = new VoiceBlend("Mix", [new BlendPart(1, 1), new BlendPart(2, 3)]);
+
+        var result = Floats(VoiceBlender.Blend(Ramp(3), 3, blend));
+
+        // Value j: (1 * (10 + j) + 3 * (20 + j)) / 4 = 17.5 + j
+        Assert.Equal(new[] { 17.5f, 18.5f, 19.5f, 20.5f }, result[..4]);
+        Assert.Equal(Floats(Ramp(3))[4..], result[4..]);
+    }
+
     [Fact]
     public void Blend_puts_a_weighted_average_in_place_of_voice_zero()
     {
@@ -82,7 +106,7 @@ public class VoiceBlenderTests : IDisposable
         Assert.Equal(new[] { 2f, 2, 2, 2, 2, 2, 2, 2 }, Floats(File.ReadAllBytes(path)));
         Assert.Equal(Voices(2), File.ReadAllBytes(second));
         Assert.Equal(Voices(2), File.ReadAllBytes(Path.Combine(_dir, VoiceBlender.SourceFile)));
-        Assert.False(File.Exists(path + ".tmp"));
+        Assert.False(File.Exists(AtomicFile.TemporaryName(path)));
     }
 
     [Fact]

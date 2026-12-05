@@ -43,20 +43,21 @@ public static class VoiceBlender
             total += part.Weight;
         }
 
-        var result = new float[voices.Length / sizeof(float)];
-        voices.CopyTo(MemoryMarshal.AsBytes(result.AsSpan()));
+        // One copy, mixed in place: the file is about 5.7 MB.
+        var bytes = voices.ToArray();
+        var result = MemoryMarshal.Cast<byte, float>(bytes.AsSpan());
         var perVoice = result.Length / speakerCount;
 
         var mixed = new float[perVoice];
         foreach (var part in blend.Parts)
         {
             var share = part.Weight / total;
-            var from = result.AsSpan(part.Speaker * perVoice, perVoice);
+            var from = result.Slice(part.Speaker * perVoice, perVoice);
             for (var i = 0; i < perVoice; i++) mixed[i] += from[i] * share;
         }
-        mixed.CopyTo(result.AsSpan(Speaker * perVoice, perVoice));
+        mixed.CopyTo(result.Slice(Speaker * perVoice, perVoice));
 
-        return MemoryMarshal.AsBytes(result.AsSpan()).ToArray();
+        return bytes;
     }
 
     /// <summary>
@@ -68,9 +69,7 @@ public static class VoiceBlender
     {
         var bytes = Blend(File.ReadAllBytes(Path.Combine(modelDir, SourceFile)), model.Speakers.Count, model.Blends[index]);
         var path = Path.Combine(modelDir, FileName(index));
-        var temp = path + ".tmp";
-        File.WriteAllBytes(temp, bytes);
-        File.Move(temp, path, overwrite: true);
+        AtomicFile.WriteAllBytes(path, bytes);
         return path;
     }
 }

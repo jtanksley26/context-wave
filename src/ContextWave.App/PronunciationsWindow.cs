@@ -72,7 +72,8 @@ public sealed class PronunciationsWindow : Window
         root.Children.Add(_editor);
         Content = root;
 
-        InputBindings.Add(new KeyBinding(new SaveCommand(Save), Key.S, ModifierKeys.Control));
+        // ApplicationCommands.Save carries Ctrl+S; the text box leaves it to the window.
+        CommandBindings.Add(new CommandBinding(ApplicationCommands.Save, (_, _) => Save()));
         SourceInitialized += (_, _) => ThemeApplier.SetTitleBar(this, dark);
         Loaded += (_, _) => _editor.Focus();
 
@@ -130,12 +131,5 @@ public sealed class PronunciationsWindow : Window
         var answer = MessageBox.Show(this, "Save your changes to the pronunciation list?", "Pronunciations",
             MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
         if (answer == MessageBoxResult.Cancel || (answer == MessageBoxResult.Yes && !Save())) e.Cancel = true;
-    }
-
-    private sealed class SaveCommand(Func<bool> save) : ICommand
-    {
-        public event EventHandler? CanExecuteChanged { add { } remove { } }
-        public bool CanExecute(object? parameter) => true;
-        public void Execute(object? parameter) => save();
     }
 }

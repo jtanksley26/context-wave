@@ -55,6 +55,8 @@ public class SpeechRulesTests
     [InlineData("Done (mostly).", "Done, mostly.")]
     [InlineData("Call Save() first.", "Call Save first.")]
     [InlineData("Use f(x) here.", "Use f(x) here.")]
+    [InlineData("See (the notes here.", "See the notes here.")]
+    [InlineData("Nested (a (b) c) end.", "Nested, a, b, c, end.")]
     public void Clean_reads_brackets_as_commas(string input, string expected) =>
         Assert.Equal(expected, SpeechRules.Clean(input));
 

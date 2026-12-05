@@ -85,10 +85,7 @@ public sealed class LiveStatusWriter(string path, Func<DateTimeOffset>? clock = 
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            // Written beside and moved over, so a reader never sees half a file.
-            var temporary = path + ".tmp";
-            File.WriteAllText(temporary, text, PipeProtocol.Utf8);
-            File.Move(temporary, path, overwrite: true);
+            AtomicFile.WriteAllText(path, text, PipeProtocol.Utf8);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

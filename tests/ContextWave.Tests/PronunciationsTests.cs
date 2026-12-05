@@ -87,7 +87,7 @@ public class PronunciationsTests : IDisposable
 
         Assert.Equal("The A P I returns jay-son.", file.Apply("The API returns JSON."));
         Assert.True(File.Exists(File_));
-        Assert.Equal(17, Pronunciations.Parse(File.ReadAllText(File_)).Count);
+        Assert.Equal("Use C sharp and dot net.", Pronunciations.Parse(File.ReadAllText(File_)).Apply("Use C# and .NET."));
     }
 
     [Fact]
@@ -130,11 +130,14 @@ public class PronunciationsTests : IDisposable
         var file = new PronunciationFile(File_);
         Assert.Equal("gif", file.Apply("gif"));
 
+        var before = File.GetLastWriteTimeUtc(File_);
         file.Save("gif = jif");
+        // The same timestamp as before: only Save itself can tell the list to read the file again.
+        File.SetLastWriteTimeUtc(File_, before);
 
         Assert.Equal("gif = jif", file.ReadText());
         Assert.Equal("jif", file.Apply("gif"));
-        Assert.False(File.Exists(File_ + ".tmp"));
+        Assert.False(File.Exists(AtomicFile.TemporaryName(File_)));
     }
 
     [Fact]
@@ -143,6 +146,40 @@ public class PronunciationsTests : IDisposable
         var text = new PronunciationFile(File_).ReadText();
 
         Assert.Equal(PronunciationFile.Template.ReplaceLineEndings(), text);
+    }
+
+    [Fact]
+    public void A_failed_read_keeps_the_last_list()
+    {
+        File.WriteAllText(File_, "gif = jif");
+        var file = new PronunciationFile(File_);
+        Assert.Equal("jif", file.Apply("gif"));
+
+        File.WriteAllText(File_, "gif = gift");
+        File.SetLastWriteTimeUtc(File_, DateTime.UtcNow.AddSeconds(5));
+        using (new FileStream(File_, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.Equal("jif", file.Apply("gif"));
+
+        Assert.Equal("gift", file.Apply("gif"));
+    }
+
+    [Fact]
+    public void Case_rules_hold_for_each_word_in_a_mixed_list()
+    {
+        var say = Pronunciations.Parse("""
+            kokoro = koh-koh-roh
+            US = U S
+            IT = I T
+            """);
+
+        Assert.Equal("koh-koh-roh and koh-koh-roh: tell us, the U S, and it is I T.",
+            say.Apply("Kokoro and KOKORO: tell us, the US, and it is IT."));
+    }
+
+    [Fact]
+    public void The_first_of_two_lines_for_the_same_word_wins()
+    {
+        Assert.Equal("jif", Pronunciations.Parse("gif = jif" + Environment.NewLine + "gif = gift").Apply("gif"));
     }
 
     [Fact]

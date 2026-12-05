@@ -82,6 +82,75 @@ public class SherpaSmokeTests
         Assert.Equal("Restart nginx.", engine.TextToSpeak("Restart nginx."));
     }
 
+    private sealed class ManualClock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = DateTimeOffset.UnixEpoch;
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    /// <summary>An installed-looking Kokoro folder whose voices file cannot hold its 11 voices.</summary>
+    private static string BrokenKokoro()
+    {
+        var root = Directory.CreateTempSubdirectory("contextwave-broken-").FullName;
+        var dir = Path.Combine(root, VoiceCatalog.Kokoro.Id);
+        Directory.CreateDirectory(Path.Combine(dir, "espeak-ng-data"));
+        File.WriteAllText(Path.Combine(dir, VoiceCatalog.Kokoro.ModelFile), "");
+        File.WriteAllText(Path.Combine(dir, "tokens.txt"), "");
+        File.WriteAllBytes(Path.Combine(dir, VoiceBlender.SourceFile), new byte[10]);
+        return root;
+    }
+
+    // Without this, every sentence in the look-ahead rebuilt the blend and reloaded the model.
+    [Fact]
+    public async Task A_blend_that_failed_is_not_rebuilt_for_a_while()
+    {
+        var root = BrokenKokoro();
+        try
+        {
+            var clock = new ManualClock();
+            using var engine = new SherpaTtsEngine(new ModelStore(root, new HttpClient()), clock: clock);
+            var narrator = new VoiceSettings(VoiceCatalog.Kokoro.Id, VoiceCatalog.Kokoro.Speakers.Count, 1f);
+
+            var first = await Assert.ThrowsAsync<InvalidOperationException>(() => engine.SynthesizeAsync("Hi.", narrator, CancellationToken.None));
+            clock.Now += SherpaTtsEngine.FailedBlendRetryAfter - TimeSpan.FromSeconds(1);
+            var again = await Assert.ThrowsAsync<InvalidOperationException>(() => engine.SynthesizeAsync("Hi.", narrator, CancellationToken.None));
+            clock.Now += TimeSpan.FromSeconds(2);
+            var later = await Assert.ThrowsAsync<InvalidOperationException>(() => engine.SynthesizeAsync("Hi.", narrator, CancellationToken.None));
+
+            Assert.Contains("not ready", first.Message);
+            Assert.IsType<InvalidDataException>(first.InnerException);
+            Assert.Same(first.InnerException, again.InnerException);
+            Assert.NotSame(first.InnerException, later.InnerException);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task A_failed_blend_does_not_hold_back_another_voice()
+    {
+        var root = BrokenKokoro();
+        try
+        {
+            using var engine = new SherpaTtsEngine(new ModelStore(root, new HttpClient()), clock: new ManualClock());
+            var narrator = new VoiceSettings(VoiceCatalog.Kokoro.Id, VoiceCatalog.Kokoro.Speakers.Count, 1f);
+            var first = await Assert.ThrowsAsync<InvalidOperationException>(() => engine.SynthesizeAsync("Hi.", narrator, CancellationToken.None));
+
+            // Piper is not installed here: it must report that, not the narrator's failure.
+            var piper = await Assert.ThrowsAsync<InvalidOperationException>(() => engine.SynthesizeAsync(
+                "Hi.", new VoiceSettings(VoiceCatalog.Piper.Id, 0, 1f), CancellationToken.None));
+
+            Assert.Contains("not downloaded", piper.Message);
+            Assert.NotSame(first.InnerException, piper.InnerException);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     [Fact]
     public async Task Missing_model_reports_voice_not_ready()
     {

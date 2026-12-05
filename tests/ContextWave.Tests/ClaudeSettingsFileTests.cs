@@ -1,3 +1,4 @@
+using ContextWave.Core;
 using ContextWave.Bridge;
 
 namespace ContextWave.Tests;
@@ -123,7 +124,7 @@ public sealed class ClaudeSettingsFileTests : IDisposable
         const string text = """{ "theme": "dark" }""";
         File.WriteAllText(SettingsPath, text);
         // A folder where the temporary file goes makes the write fail after the backup is made.
-        Directory.CreateDirectory(SettingsPath + ".contextwave-tmp");
+        Directory.CreateDirectory(AtomicFile.TemporaryName(SettingsPath));
 
         var result = ClaudeSettingsFile.Update(_directory, Exe, remove: false);
 

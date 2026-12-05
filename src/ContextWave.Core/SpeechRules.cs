@@ -66,13 +66,16 @@ public static partial class SpeechRules
     {
         text = EmptyBrackets().Replace(text, "");
 
-        // Brackets without a partner: the extra openers from the start, the extra closers from the end.
-        var opens = text.Count(c => c == '(');
-        var closes = text.Count(c => c == ')');
-        for (; closes > opens; closes--) text = text.Remove(text.LastIndexOf(')'), 1);
-        for (; opens > closes; opens--) text = text.Remove(text.IndexOf('('), 1);
+        text = DropUnpaired(text, '(', ')');
 
-        var asides = BracketAside().Replace(text, "$1, $2,");
+        // Innermost first, until none are left, so nested brackets are not left to be voiced.
+        var asides = text;
+        string before;
+        do
+        {
+            before = asides;
+            asides = BracketAside().Replace(before, "$1, $2,");
+        } while (asides != before);
         if (asides == text) return text;
         // Tidy the commas the asides leave next to other punctuation or at the start.
         asides = SpaceBeforeComma().Replace(asides, ",");
@@ -97,10 +100,16 @@ public static partial class SpeechRules
             text = text.Remove(stray, 1);
         }
 
-        var opens = text.Count(c => c == '“');
-        var closes = text.Count(c => c == '”');
-        for (; closes > opens; closes--) text = text.Remove(text.LastIndexOf('”'), 1);
-        for (; opens > closes; opens--) text = text.Remove(text.IndexOf('“'), 1);
+        return DropUnpaired(text, '“', '”');
+    }
+
+    /// <summary>Removes marks without a partner: extra openers from the start, extra closers from the end.</summary>
+    private static string DropUnpaired(string text, char open, char close)
+    {
+        var opens = text.Count(c => c == open);
+        var closes = text.Count(c => c == close);
+        for (; closes > opens; closes--) text = text.Remove(text.LastIndexOf(close), 1);
+        for (; opens > closes; opens--) text = text.Remove(text.IndexOf(open), 1);
         return text;
     }
 

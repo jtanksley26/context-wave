@@ -13,6 +13,7 @@ public sealed class Pronunciations
 
     private readonly Regex? _pattern;
     private readonly string[] _replacements;
+    private readonly int[] _groups = [];
 
     private Pronunciations(IReadOnlyList<(string Written, string Spoken)> entries)
     {
@@ -33,6 +34,7 @@ public sealed class Pronunciations
             $@"(?<!\w)(?:{string.Join("|", alternatives)})(?!\w)",
             RegexOptions.CultureInvariant,
             TimeSpan.FromSeconds(1));
+        _groups = sorted.Select((_, i) => _pattern.GroupNumberFromName($"e{i}")).ToArray();
     }
 
     /// <summary>How many words the list holds.</summary>
@@ -67,7 +69,7 @@ public sealed class Pronunciations
             return _pattern.Replace(text, match =>
             {
                 for (var i = 0; i < _replacements.Length; i++)
-                    if (match.Groups[$"e{i}"].Success) return _replacements[i];
+                    if (match.Groups[_groups[i]].Success) return _replacements[i];
                 return match.Value;
             });
         }
@@ -153,9 +155,7 @@ public sealed class PronunciationFile(string path)
     public void Save(string text)
     {
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)!);
-        var temp = Path + ".tmp";
-        File.WriteAllText(temp, text, new UTF8Encoding(false));
-        File.Move(temp, Path, overwrite: true);
+        AtomicFile.WriteAllText(Path, text);
         lock (_lock) _readAt = null;
     }
 

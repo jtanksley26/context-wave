@@ -1,3 +1,4 @@
+using ContextWave.Core;
 using System.Diagnostics;
 
 namespace ContextWave.Bridge;
@@ -93,7 +94,7 @@ public static class SetupCommand
 
             if (existing is not null)
                 Console.WriteLine($"Claude desktop app: backup saved to {ConfigFile.Backup(file)}");
-            ConfigFile.WriteAtomically(file, updated);
+            AtomicFile.WriteAllText(file, updated);
             Console.WriteLine(remove
                 ? "Claude desktop app: removed md-reader. Restart the app to apply."
                 : "Claude desktop app: registered md-reader. Restart the app to apply.");

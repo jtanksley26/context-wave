@@ -13,10 +13,10 @@ public sealed class SettingsTests : IDisposable
     public void Save_never_leaves_a_half_written_file()
     {
         new Settings { SpeakerId = 2 }.Save(File_);
-        Assert.False(System.IO.File.Exists(File_ + ".tmp"));
+        Assert.False(System.IO.File.Exists(AtomicFile.TemporaryName(File_)));
 
         // Writing beside the file fails (a folder is in the way): the saved settings stay as they were.
-        Directory.CreateDirectory(File_ + ".tmp");
+        Directory.CreateDirectory(AtomicFile.TemporaryName(File_));
         Assert.ThrowsAny<Exception>(() => new Settings { SpeakerId = 3 }.Save(File_));
         Assert.Equal(2, Settings.Load(File_).SpeakerId);
     }
