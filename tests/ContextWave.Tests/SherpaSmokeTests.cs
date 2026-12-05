@@ -37,6 +37,25 @@ public class SherpaSmokeTests
         Assert.True(clip.Samples.Length > clip.SampleRate / 2, "expected at least half a second of audio");
     }
 
+    [ManualFact]
+    [Trait("Category", "Manual")]
+    public async Task Kokoro_speaks_with_a_blended_voice()
+    {
+        var models = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MdReader\\models");
+        var store = new ModelStore(models, new HttpClient { Timeout = TimeSpan.FromMinutes(30) });
+        if (!store.IsInstalled(VoiceCatalog.Kokoro))
+            await store.InstallAsync(VoiceCatalog.Kokoro, null, CancellationToken.None);
+
+        using var engine = new SherpaTtsEngine(store);
+        var narrator = VoiceCatalog.Kokoro.Speakers.Count;
+        var clip = await engine.SynthesizeAsync(
+            "Hello from Context Wave.", new VoiceSettings(VoiceCatalog.Kokoro.Id, narrator, 1.0f), CancellationToken.None);
+
+        Assert.True(clip.Samples.Length > clip.SampleRate / 2, "expected at least half a second of audio");
+        Assert.True(clip.Samples.Max(Math.Abs) > 0.01f, "expected speech, not silence");
+    }
+
     [Fact]
     public async Task Missing_model_reports_voice_not_ready()
     {

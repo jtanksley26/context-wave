@@ -19,6 +19,9 @@ public static class AppPaths
     public static string WebViewData => Path.Combine(Root, "webview");
     public static string SettingsFile => Path.Combine(Root, "settings.json");
 
+    /// <summary>Words the voice says wrong and how to say them (<see cref="PronunciationFile"/>).</summary>
+    public static string PronunciationsFile => Path.Combine(Root, "pronunciations.txt");
+
     /// <summary>What is being read right now, for other programs to show (<see cref="LiveStatusWriter"/>).</summary>
     public static string LiveFile => Path.Combine(Root, "live.json");
 }

@@ -8,7 +8,15 @@ public sealed record VoiceModel(
     string ModelFile,
     string ArchiveUrl,
     string Sha256,
-    IReadOnlyList<string> Speakers);
+    IReadOnlyList<string> Speakers,
+    IReadOnlyList<VoiceBlend>? Blends = null)
+{
+    /// <summary>Voices made by <see cref="VoiceBlender"/>; their speaker numbers follow <see cref="Speakers"/>.</summary>
+    public IReadOnlyList<VoiceBlend> Blends { get; init; } = Blends ?? [];
+
+    /// <summary>Every voice by speaker number: the model's own, then the blends.</summary>
+    public IReadOnlyList<string> SpeakerNames => [.. Speakers, .. Blends.Select(b => b.Name)];
+}
 
 public static class VoiceCatalog
 {
@@ -25,6 +33,11 @@ public static class VoiceCatalog
             "Default (US, F)", "Bella (US, F)", "Nicole (US, F)", "Sarah (US, F)", "Sky (US, F)",
             "Adam (US, M)", "Michael (US, M)", "Emma (UK, F)", "Isabella (UK, F)",
             "George (UK, M)", "Lewis (UK, M)",
+        ],
+        [
+            // Tuned by measurement: about 120 Hz, a steady pitch and a dark tone. Michael carries
+            // it; Lewis deepens it and George steadies it. Sounds best at about 0.8x.
+            new VoiceBlend("Narrator (deep, calm)", [new BlendPart(6, 0.5f), new BlendPart(10, 0.25f), new BlendPart(9, 0.25f)]),
         ]);
 
     public static readonly VoiceModel Piper = new(

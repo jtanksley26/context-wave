@@ -30,6 +30,13 @@ dotnet test tests/ContextWave.Tests -p:ContextWaveOut=../../out-dev/
 The first time you pick a voice, the window offers to download it (Kokoro is about
 320 MB, Piper about 67 MB). Voices, settings and logs live in `%LOCALAPPDATA%\MdReader`.
 
+**Narrator (deep, calm)** is a Kokoro voice made by blending three of its male voices; it
+sounds best at about 0.8x. When a voice says a word wrong, choose **Settings > Edit
+pronunciations...** and add a line such as `nginx = engine x`: the word as written, then a
+spelling the voice says right. A lowercase word matches any case; one with capitals matches
+only that case. Changes apply from the next sentence read; the text on screen is not changed.
+A new list starts with common technical words (API, JSON, regex, C#, .NET and others).
+
 Clicking a sentence reads from there. Clicks in code blocks and diagrams, and clicks that finish
 selecting text, do not, so text can be selected and copied.
 

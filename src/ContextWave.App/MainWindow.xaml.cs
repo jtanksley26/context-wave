@@ -17,6 +17,7 @@ public partial class MainWindow : Window
     private readonly ModelStore _models = new(AppPaths.Models, new HttpClient { Timeout = TimeSpan.FromMinutes(30) });
     private readonly NAudioOutput _output = new();
     private readonly SherpaTtsEngine _tts;
+    private readonly PronunciationFile _pronunciations = new(AppPaths.PronunciationsFile);
     private readonly ChatTabs _tabs;
     private readonly DocumentView _view;
     private readonly PipeServer _pipe;
@@ -61,7 +62,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         VersionText.Text = AppVersion.Current;
         _initialFile = initialFile;
-        _tts = new SherpaTtsEngine(_models);
+        _tts = new SherpaTtsEngine(_models, _pronunciations);
         _voice = _settings.ToVoice();
         _tabs = new ChatTabs(
             () => new ReadingQueue(_tts, _output, () => _voice),
@@ -139,8 +140,8 @@ public partial class MainWindow : Window
             await _view.InitializeAsync();
 
             foreach (var model in VoiceCatalog.All)
-                for (var i = 0; i < model.Speakers.Count; i++)
-                    VoiceBox.Items.Add(new VoiceOption(model.Id, i, $"{model.DisplayName} - {model.Speakers[i]}"));
+                for (var i = 0; i < model.SpeakerNames.Count; i++)
+                    VoiceBox.Items.Add(new VoiceOption(model.Id, i, $"{model.DisplayName} - {model.SpeakerNames[i]}"));
             VoiceBox.SelectedItem = VoiceBox.Items.Cast<VoiceOption>()
                 .FirstOrDefault(v => v.ModelId == _settings.ModelId && v.SpeakerId == _settings.SpeakerId)
                 ?? VoiceBox.Items[0];
@@ -662,6 +663,21 @@ public partial class MainWindow : Window
         {
             if (ThemeCatalog.IsSystem(_settings.Theme)) ApplyTheme();
         });
+    }
+
+    private PronunciationsWindow? _pronunciationsWindow;
+
+    private void OnPronunciationsClick(object sender, RoutedEventArgs e)
+    {
+        if (_pronunciationsWindow is not null)
+        {
+            _pronunciationsWindow.Activate();
+            return;
+        }
+        var dark = ThemeCatalog.Resolve(_settings.Theme, _settings.Highlight, ThemeApplier.SystemIsDark()).IsDark;
+        _pronunciationsWindow = new PronunciationsWindow(_pronunciations, dark) { Owner = this };
+        _pronunciationsWindow.Closed += (_, _) => _pronunciationsWindow = null;
+        _pronunciationsWindow.Show();
     }
 
     private void OnAnnounceClick(object sender, RoutedEventArgs e)

@@ -2,11 +2,13 @@ using SherpaOnnx;
 
 namespace ContextWave.Core;
 
-public sealed class SherpaTtsEngine(ModelStore store) : ITtsEngine, IDisposable
+/// <param name="pronunciations">Respells words the voice says wrong; none when null.</param>
+public sealed class SherpaTtsEngine(ModelStore store, PronunciationFile? pronunciations = null) : ITtsEngine, IDisposable
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
     private OfflineTts? _tts;
     private string? _loadedModelId;
+    private int? _loadedBlend;
     private bool _disposed;
 
     public async Task<AudioClip> SynthesizeAsync(string text, VoiceSettings voice, CancellationToken ct)
@@ -18,10 +20,11 @@ public sealed class SherpaTtsEngine(ModelStore store) : ITtsEngine, IDisposable
             return await Task.Run(() =>
             {
                 ct.ThrowIfCancellationRequested();
-                var tts = GetOrLoad(voice.ModelId);
+                var (tts, speaker) = GetOrLoad(voice.ModelId, voice.SpeakerId);
                 // The models garble speech above 1x (Kokoro slurs, Piper stops at about 1.5x), so
                 // faster speeds come from TimeStretch.
-                var audio = tts.Generate(text, Math.Min(voice.Speed, 1f), voice.SpeakerId);
+                var spoken = pronunciations?.Apply(text) ?? text;
+                var audio = tts.Generate(spoken, Math.Min(voice.Speed, 1f), speaker);
                 try
                 {
                     var samples = TimeStretch.SpeedUp(audio.Samples, audio.SampleRate, voice.Speed);
@@ -50,6 +53,7 @@ public sealed class SherpaTtsEngine(ModelStore store) : ITtsEngine, IDisposable
             _tts?.Dispose();
             _tts = null;
             _loadedModelId = null;
+            _loadedBlend = null;
         }
         finally
         {
@@ -57,17 +61,25 @@ public sealed class SherpaTtsEngine(ModelStore store) : ITtsEngine, IDisposable
         }
     }
 
-    private OfflineTts GetOrLoad(string modelId)
+    /// <summary>
+    /// The engine for a voice and the speaker number to give it. A blended voice (a speaker number
+    /// past the model's own voices) needs the model loaded with that blend's voices file.
+    /// </summary>
+    private (OfflineTts Tts, int Speaker) GetOrLoad(string modelId, int speakerId)
     {
         var model = VoiceCatalog.Find(modelId);
-        if (_tts is not null && _loadedModelId == model.Id) return _tts;
+        int? blend = speakerId - model.Speakers.Count is var index && index >= 0 && index < model.Blends.Count
+            ? index
+            : null;
+        var speaker = blend is null ? speakerId : VoiceBlender.Speaker;
+        if (_tts is not null && _loadedModelId == model.Id && _loadedBlend == blend) return (_tts, speaker);
         if (!store.IsInstalled(model))
             throw new InvalidOperationException($"Voice not ready: the {model.DisplayName} voice is not downloaded.");
 
         var dir = store.GetModelDir(model);
         var incomplete = !File.Exists(Path.Combine(dir, "tokens.txt"))
                          || !Directory.Exists(Path.Combine(dir, "espeak-ng-data"))
-                         || (model.Kind == "kokoro" && !File.Exists(Path.Combine(dir, "voices.bin")));
+                         || (model.Kind == "kokoro" && !File.Exists(Path.Combine(dir, VoiceBlender.SourceFile)));
         if (incomplete)
             throw new InvalidOperationException($"Voice not ready: the {model.DisplayName} voice files are incomplete.");
 
@@ -75,7 +87,9 @@ public sealed class SherpaTtsEngine(ModelStore store) : ITtsEngine, IDisposable
         if (model.Kind == "kokoro")
         {
             config.Model.Kokoro.Model = Path.Combine(dir, model.ModelFile);
-            config.Model.Kokoro.Voices = Path.Combine(dir, "voices.bin");
+            config.Model.Kokoro.Voices = blend is { } b
+                ? VoiceBlender.WriteFile(dir, model, b)
+                : Path.Combine(dir, VoiceBlender.SourceFile);
             config.Model.Kokoro.Tokens = Path.Combine(dir, "tokens.txt");
             config.Model.Kokoro.DataDir = Path.Combine(dir, "espeak-ng-data");
         }
@@ -91,8 +105,10 @@ public sealed class SherpaTtsEngine(ModelStore store) : ITtsEngine, IDisposable
         _tts?.Dispose();
         _tts = null;
         _loadedModelId = null;
+        _loadedBlend = null;
         _tts = new OfflineTts(config);
         _loadedModelId = model.Id;
-        return _tts;
+        _loadedBlend = blend;
+        return (_tts, speaker);
     }
 }
