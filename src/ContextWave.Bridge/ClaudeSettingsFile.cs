@@ -1,3 +1,4 @@
+using ContextWave.Core;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -27,7 +28,7 @@ public static class ClaudeSettingsFile
                 return new Result(Outcome.AlreadyInstalled);
 
             if (existing is not null) backup = ConfigFile.Backup(file);
-            ConfigFile.WriteAtomically(file, updated);
+            AtomicFile.WriteAllText(file, updated);
             return new Result(Outcome.Changed, backup);
         }
         catch (Exception ex) when (ConfigFile.IsExpectedFailure(ex))

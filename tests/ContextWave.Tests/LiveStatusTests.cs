@@ -41,7 +41,7 @@ public sealed class LiveStatusTests : IDisposable
         Assert.Equal(["First.", "Hello there.", "Third."],
             root.GetProperty("nearby").EnumerateArray().Select(s => s.GetString()));
         Assert.Equal(1, root.GetProperty("at").GetInt32());
-        Assert.False(System.IO.File.Exists(File + ".tmp"));
+        Assert.False(System.IO.File.Exists(AtomicFile.TemporaryName(File)));
     }
 
     [Fact]

@@ -24,6 +24,7 @@
             <MenuItem Header="_Settings">
                 <MenuItem x:Name="AnnounceCodeItem" Header="Announce _code blocks"
                           IsCheckable="True" Click="OnAnnounceClick" />
+                <MenuItem Header="Edit _pronunciations..." Click="OnPronunciationsClick" />
                 <Separator />
                 <MenuItem x:Name="RepliesMenu" Header="_Auto Read" />
                 <MenuItem x:Name="WhenPlayingMenu" Header="_When something is playing" />
